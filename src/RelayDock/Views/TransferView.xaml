@@ -1,0 +1,415 @@
+<UserControl x:Class="RelayDock.Views.TransferView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="956" d:DesignHeight="780"
+             FontFamily="{StaticResource FontUi}">
+
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================ header -->
+        <Grid Grid.Row="0">
+            <StackPanel>
+                <TextBlock Text="Transfer" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource PageSubtitle}" MaxWidth="640" HorizontalAlignment="Left"
+                           Text="Paste a direct download link. RelayDock fetches it with parallel range requests, stages it briefly, then pushes it straight to your Android device over ADB." />
+            </StackPanel>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,0,0" CornerRadius="20"
+                    Background="{StaticResource AccentSoft}" BorderBrush="{StaticResource AccentSoftBorder}" BorderThickness="1" Padding="12,6">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" VerticalAlignment="Center" />
+                    <TextBlock Text="PC  →  ADB  →  Android" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentText}"
+                               Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ============================================================ device banner -->
+        <Border Grid.Row="1" Margin="0,12,0,0" CornerRadius="10" Background="{StaticResource AmberSoft}"
+                BorderBrush="{StaticResource AmberBorder}" BorderThickness="1" Padding="12,9"
+                Visibility="{Binding HasDeviceBanner, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="&#xE7BA;" FontFamily="{StaticResource FontIcons}" FontSize="13"
+                           Foreground="{StaticResource Amber}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="1" Text="{Binding DeviceBannerText}" Foreground="#F6DDB0" FontSize="12"
+                           FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- ============================================================ composer -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,15,16,13" Margin="0,14,0,0">
+            <StackPanel>
+                <!-- link input -->
+                <Grid>
+                    <TextBox x:Name="LinkBox" Style="{StaticResource InputTextBox}" Height="46" FontSize="13.5"
+                             Padding="14,0,78,0" MaxLength="4096" Text="{Binding LinkInput, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Direct http(s) download link" AutomationProperties.Name="Download link">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Return" Command="{Binding AddTransferCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock Text="Paste a direct download link  —  https://…" Foreground="{StaticResource Muted}"
+                               FontSize="13.5" Margin="15,0,84,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding ShowLinkPlaceholder, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource IconButton}" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="0,0,38,0" Command="{Binding PasteCommand}" Content="&#xE77F;" FontSize="13"
+                            ToolTip="Paste from clipboard" AutomationProperties.Name="Paste from clipboard" />
+                    <Button Style="{StaticResource IconButton}" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="0,0,4,0" Command="{Binding ClearLinkCommand}" Content="&#xE711;" FontSize="11"
+                            ToolTip="Clear the link" AutomationProperties.Name="Clear link" />
+                </Grid>
+                <TextBlock Text="{Binding InputError}" Foreground="{StaticResource DangerText}" FontSize="11.5" Margin="2,8,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasInputError, Converter={StaticResource BoolToVis}}" />
+
+                <!-- device / destination / action -->
+                <Grid Margin="0,13,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="DEVICE" Style="{StaticResource FieldLabel}" Margin="2,0,0,6" />
+                        <ComboBox Style="{StaticResource DarkComboBox}" Width="250" ItemsSource="{Binding Devices}"
+                                  SelectedItem="{Binding SelectedDevice, Mode=TwoWay}" ToolTip="Android device to push to"
+                                  AutomationProperties.Name="Device">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="10.5" Foreground="{StaticResource Muted}"
+                                                   Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Text="SAVE TO" Style="{StaticResource FieldLabel}" Margin="2,0,0,6" />
+                        <ComboBox Style="{StaticResource DarkComboBox}" Width="214" ItemsSource="{Binding FolderOptions}"
+                                  SelectedItem="{Binding SelectedFolderOption, Mode=TwoWay}" ToolTip="Folder on the Android device"
+                                  AutomationProperties.Name="Save to folder">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                                        <TextBlock Text="{Binding Path}" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="0,1,0,0"
+                                                   FontFamily="{StaticResource FontMono}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Grid.Column="3" Style="{StaticResource PrimaryButton}" Height="42" Padding="20,0"
+                            VerticalAlignment="Bottom" Command="{Binding AddTransferCommand}"
+                            ToolTip="Queue the download and push it to the selected device" AutomationProperties.Name="Download and push">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" FontFamily="{StaticResource FontIcons}" FontSize="14" VerticalAlignment="Center" Margin="0,0,9,0" />
+                            <TextBlock Text="Download &amp; push" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- quick connection chips -->
+                <Grid Margin="0,11,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="CONNECTIONS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="2,0,10,0" />
+                        <RadioButton Style="{StaticResource ChipRadio}" Content="4" GroupName="QuickConnections" Height="29" MinWidth="40" Margin="0,0,5,0"
+                                     IsChecked="{Binding Connections, Converter={StaticResource IntEquals}, ConverterParameter=4, Mode=OneWay}"
+                                     Command="{Binding SetConnectionsCommand}" CommandParameter="4" ToolTip="4 parallel range requests"
+                                     AutomationProperties.Name="4 connections" />
+                        <RadioButton Style="{StaticResource ChipRadio}" Content="8" GroupName="QuickConnections" Height="29" MinWidth="40" Margin="0,0,5,0"
+                                     IsChecked="{Binding Connections, Converter={StaticResource IntEquals}, ConverterParameter=8, Mode=OneWay}"
+                                     Command="{Binding SetConnectionsCommand}" CommandParameter="8" ToolTip="8 parallel range requests"
+                                     AutomationProperties.Name="8 connections" />
+                        <RadioButton Style="{StaticResource ChipRadio}" Content="16" GroupName="QuickConnections" Height="29" MinWidth="40" Margin="0,0,5,0"
+                                     IsChecked="{Binding Connections, Converter={StaticResource IntEquals}, ConverterParameter=16, Mode=OneWay}"
+                                     Command="{Binding SetConnectionsCommand}" CommandParameter="16" ToolTip="16 parallel range requests"
+                                     AutomationProperties.Name="16 connections" />
+                        <RadioButton Style="{StaticResource ChipRadio}" Content="32" GroupName="QuickConnections" Height="29" MinWidth="40" Margin="0"
+                                     IsChecked="{Binding Connections, Converter={StaticResource IntEquals}, ConverterParameter=32, Mode=OneWay}"
+                                     Command="{Binding SetConnectionsCommand}" CommandParameter="32" ToolTip="32 parallel range requests"
+                                     AutomationProperties.Name="32 connections" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="Servers without range support fall back to a single stream" FontSize="10.5"
+                               Foreground="{StaticResource Faint}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis" Margin="12,0,2,0" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ============================================================ pipeline strip -->
+        <Border Grid.Row="3" Style="{StaticResource InnerCard}" Padding="13,9" Margin="0,11,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource AccentSoft}" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource FontIcons}" FontSize="12" Foreground="{StaticResource AccentText}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
+                        <TextBlock Text="Fetch" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="{Binding PipelineFetchLabel}" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,1,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Column="1" Text="&#xE76C;" FontFamily="{StaticResource FontIcons}" FontSize="9" Foreground="{StaticResource Faint}"
+                           VerticalAlignment="Center" Margin="4,0" />
+
+                <Grid Grid.Column="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource AmberSoft}" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource FontIcons}" FontSize="12" Foreground="{StaticResource Amber}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
+                        <TextBlock Text="Stage" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="Temporary copy on this PC" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,1,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource FontIcons}" FontSize="9" Foreground="{StaticResource Faint}"
+                           VerticalAlignment="Center" Margin="4,0" />
+
+                <Grid Grid.Column="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BlueBg}" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE72A;" FontFamily="{StaticResource FontIcons}" FontSize="12" Foreground="{StaticResource Blue}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center">
+                        <TextBlock Text="Push over ADB" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="{Binding PipelinePushLabel}" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,1,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Grid.Column="5" Text="&#xE76C;" FontFamily="{StaticResource FontIcons}" FontSize="9" Foreground="{StaticResource Faint}"
+                           VerticalAlignment="Center" Margin="4,0" />
+
+                <Grid Grid.Column="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource CanceledBg}" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE74D;" FontFamily="{StaticResource FontIcons}" FontSize="12" Foreground="{StaticResource CanceledFg}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Clean up" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="Staging file deleted" FontSize="10" Foreground="{StaticResource Muted}" Margin="0,1,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ============================================================ queue header -->
+        <Grid Grid.Row="4" Margin="2,15,2,9">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Queue" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding QueueCountText}" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="9,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Right" Height="26" Padding="8,0" FontSize="11.5"
+                    Content="Clear finished" Command="{Binding ClearFinishedCommand}"
+                    Visibility="{Binding HasFinishedJobs, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+
+        <!-- ============================================================ queue body -->
+        <Grid Grid.Row="5">
+            <!-- empty state -->
+            <Border Style="{StaticResource Card}" Padding="26" Visibility="{Binding HasNoJobs, Converter={StaticResource BoolToVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="540">
+                    <Border Width="56" Height="56" CornerRadius="18" Background="{StaticResource AccentSoft}"
+                            BorderBrush="{StaticResource AccentSoftBorder}" BorderThickness="1" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource FontIcons}" FontSize="22" Foreground="{StaticResource AccentText}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="Ready when you paste a link" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                               HorizontalAlignment="Center" Margin="0,14,0,0" />
+                    <TextBlock FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" TextAlignment="Center"
+                               LineHeight="19" Margin="0,7,0,0"
+                               Text="RelayDock pulls the file straight from the server and relays it to your Android device. The temporary copy on this PC is removed the moment the push finishes." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,15,0,0">
+                        <Border Background="{StaticResource InputBg}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="9,5" Margin="0,0,7,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="5" Height="5" Fill="{StaticResource Accent}" VerticalAlignment="Center" />
+                                <TextBlock Text="Parallel fetch" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource InputBg}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="9,5" Margin="0,0,7,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="5" Height="5" Fill="{StaticResource Blue}" VerticalAlignment="Center" />
+                                <TextBlock Text="ADB push" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource InputBg}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8" Padding="9,5">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="5" Height="5" Fill="{StaticResource Amber}" VerticalAlignment="Center" />
+                                <TextBlock Text="Auto-clean staging" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- job list -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0" Focusable="False"
+                          Visibility="{Binding HasJobs, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding Jobs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" CornerRadius="14" Padding="15,13" Margin="0,0,0,9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Width="40" Height="40" CornerRadius="11" Background="{Binding FileTileBrush}" VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding FileGlyph}" FontFamily="{StaticResource FontIcons}" FontSize="17"
+                                                   Foreground="{Binding FileGlyphBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+
+                                    <Grid Grid.Column="1" Margin="13,0,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <!-- file name + status -->
+                                        <Grid Grid.Row="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}" />
+                                                <TextBlock Text="{Binding TargetLine}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,1,0,0">
+                                                <TextBlock Text="{Binding PercentText}" FontFamily="{StaticResource FontMono}" FontSize="11.5"
+                                                           FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <Border Background="{Binding StatusBadgeBackground}" CornerRadius="8" Padding="9,4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding StateLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="{Binding StatusBadgeForeground}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- progress -->
+                                        <ProgressBar Grid.Row="1" Style="{StaticResource SlimProgress}" Margin="0,10,0,0"
+                                                     Value="{Binding ProgressValue, Mode=OneWay}" Foreground="{Binding ProgressBrush}" Background="#1A2532" />
+
+                                        <!-- bytes + speed -->
+                                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding BytesLine}" Foreground="{Binding BytesLineBrush}" FontSize="11.5"
+                                                       TextWrapping="Wrap" LineHeight="17" Margin="0,0,10,0" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SpeedText}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentText}" VerticalAlignment="Top" TextAlignment="Right" />
+                                        </Grid>
+
+                                        <!-- stage pills + actions -->
+                                        <Grid Grid.Row="3" Margin="0,10,0,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Background="{Binding DownloadPillBackground}" BorderBrush="{Binding DownloadPillBorder}"
+                                                        BorderThickness="1" CornerRadius="7" Padding="8,4">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding DownloadGlyph}" FontFamily="{StaticResource FontIcons}" FontSize="10"
+                                                                   Foreground="{Binding DownloadPillForeground}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="Download" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding DownloadPillForeground}"
+                                                                   Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <TextBlock Text="&#xE76C;" FontFamily="{StaticResource FontIcons}" FontSize="9" Foreground="{StaticResource Faint}"
+                                                           VerticalAlignment="Center" Margin="6,0" />
+                                                <Border Background="{Binding PushPillBackground}" BorderBrush="{Binding PushPillBorder}"
+                                                        BorderThickness="1" CornerRadius="7" Padding="8,4">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding PushGlyph}" FontFamily="{StaticResource FontIcons}" FontSize="10"
+                                                                   Foreground="{Binding PushPillForeground}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="Push to Android" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding PushPillForeground}"
+                                                                   Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" FontSize="11.5" Content="Cancel"
+                                                        Command="{Binding DataContext.CancelJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="Cancel transfer"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                                                <Button Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" FontSize="11.5" Content="Retry"
+                                                        Command="{Binding DataContext.RetryJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="Retry transfer"
+                                                        Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}" />
+                                                <Button Style="{StaticResource GhostButton}" Height="28" Padding="10,0" FontSize="11.5" Content="Remove"
+                                                        Command="{Binding DataContext.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="Remove transfer"
+                                                        Visibility="{Binding CanRemove, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

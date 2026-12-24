@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+dist/
+
+# IDE / user files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test / tooling artifacts
+TestResults/
+*.trx
+*.coverage
+*.part
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
